@@ -599,6 +599,14 @@ code {
     white-space: pre;
 }
 
+/* TOML 语法高亮 */
+.hl-key { color: #89b4fa; }
+.hl-string { color: #a6e3a1; }
+.hl-number { color: #fab387; }
+.hl-bool { color: #cba6f7; }
+.hl-comment { color: #6c7086; font-style: italic; }
+.hl-section { color: #f9e2af; font-weight: 600; }
+
 /* 折叠高级选项 */
 .advanced-options {
     margin-top: 12px;
