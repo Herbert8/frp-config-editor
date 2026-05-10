@@ -269,6 +269,16 @@ main {
     background: #fef2f2;
 }
 
+.btn-delete.btn-disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.btn-delete.btn-disabled:hover {
+    color: var(--text-secondary);
+    background: transparent;
+}
+
 /* 操作栏 */
 .actions {
     display: flex;

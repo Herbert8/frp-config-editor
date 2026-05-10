@@ -47,9 +47,13 @@ let serviceIdCounter = 0;
 
 document.addEventListener('DOMContentLoaded', init);
 
+// 预置服务名称常量
+const PRESET_FRPC_WEB = 'frpc-web-config';
+
 function init() {
     loadFromStorage();
     syncStateToForm();
+    syncFrpcWebService();
     renderServices();
     updateOutput();
 }
@@ -105,8 +109,39 @@ function onFrpcAdvancedInput() {
     c.logLevel = document.getElementById('frpcLogLevel').value;
     c.logMaxDays = parseInt(document.getElementById('frpcLogMaxDays').value) || 3;
     toggleAdvancedFields('frpc');
+    syncFrpcWebService();
+    renderServices();
     saveToStorage();
     updateOutput();
+}
+
+// ========== 预置服务：frpc web 面板 ==========
+
+function syncFrpcWebService() {
+    const existing = state.services.find(s => s.name === PRESET_FRPC_WEB);
+    if (state.frpc.webServerEnabled) {
+        const port = state.frpc.webServerPort || 7400;
+        if (existing) {
+            existing.localPort = port;
+        } else {
+            state.services.push({
+                id: ++serviceIdCounter,
+                name: PRESET_FRPC_WEB,
+                localIP: '127.0.0.1',
+                localPort: port,
+                secretKey: '',
+                visitorPort: '',
+                useEncryption: true,
+                useCompression: true,
+                allowUsers: '*',
+                preset: true
+            });
+        }
+    } else {
+        if (existing && existing.preset) {
+            state.services = state.services.filter(s => s.name !== PRESET_FRPC_WEB);
+        }
+    }
 }
 
 function toggleAdvancedFields(prefix) {
@@ -237,7 +272,7 @@ function renderServices() {
             <summary class="service-summary">
                 <span class="service-title">${escHtml(s.name || '新服务')}</span>
                 <span class="service-brief"><span class="brief-text">${escHtml(s.localIP)}:${s.localPort || '?'} → ${s.visitorPort || '?'}</span> <span class="emoji-enc">${s.useEncryption ? '🔒' : '🔓'}</span> <span class="emoji-comp">${s.useCompression ? '📦' : '📄'}</span></span>
-                <button class="btn-delete" onclick="event.stopPropagation(); removeService(${s.id})" title="删除">×</button>
+                <button class="btn-delete${s.preset ? ' btn-disabled' : ''}" onclick="event.stopPropagation(); ${s.preset ? '' : `removeService(${s.id})`}" title="${s.preset ? '自动生成，关闭 webServer 后移除' : '删除'}">×</button>
             </summary>
             <div class="service-body">
                 <div class="form-row">
@@ -245,7 +280,7 @@ function renderServices() {
                         <label>服务名称</label>
                         <input type="text" value="${escAttr(s.name)}"
                             oninput="updateServiceField(${s.id}, 'name', this.value)"
-                            placeholder="例如: ssh-home">
+                            placeholder="例如: ssh-home"${s.preset ? ' disabled' : ''}>
                     </div>
                     <div class="form-group">
                         <label>共享密钥 (secretKey)</label>
