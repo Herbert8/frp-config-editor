@@ -6,7 +6,7 @@ const DEFAULTS = {
         authMethod: 'token',
         authToken: '',
         tlsForce: false,
-        webServerEnabled: false,
+        webServerEnabled: true,
         webServerAddr: '127.0.0.1',
         webServerPort: 7500,
         webServerUser: 'admin',
@@ -22,7 +22,7 @@ const DEFAULTS = {
         serverPort: 7000,
         tlsEnable: false,
         proxyURL: '',
-        webServerEnabled: false,
+        webServerEnabled: true,
         webServerAddr: '127.0.0.1',
         webServerPort: 7400,
         webServerUser: 'admin',
@@ -183,6 +183,19 @@ function removeService(id) {
     updateOutput();
 }
 
+function updateServiceBrief(id) {
+    const card = document.querySelector(`.service-card[data-id="${id}"]`);
+    if (!card) return;
+    const svc = state.services.find(s => s.id === id);
+    if (!svc) return;
+    const text = card.querySelector('.brief-text');
+    if (text) text.textContent = `${svc.localIP}:${svc.localPort || '?'} → ${svc.visitorPort || '?'}`;
+    const enc = card.querySelector('.emoji-enc');
+    if (enc) enc.textContent = svc.useEncryption ? '🔒' : '🔓';
+    const comp = card.querySelector('.emoji-comp');
+    if (comp) comp.textContent = svc.useCompression ? '📦' : '📄';
+}
+
 function updateServiceField(id, field, value) {
     const svc = state.services.find(s => s.id === id);
     if (!svc) return;
@@ -196,8 +209,15 @@ function updateServiceField(id, field, value) {
     }
 
     if (field === 'name') {
-        const el = document.querySelector(`.service-card[data-id="${id}"] .service-title`);
-        if (el) el.textContent = value || '新服务';
+        const card = document.querySelector(`.service-card[data-id="${id}"]`);
+        if (card) {
+            const title = card.querySelector('.service-title');
+            if (title) title.textContent = value || '新服务';
+        }
+    }
+
+    if (['localIP', 'localPort', 'visitorPort', 'useEncryption', 'useCompression'].includes(field)) {
+        updateServiceBrief(id);
     }
 
     saveToStorage();
@@ -213,71 +233,74 @@ function renderServices() {
     }
 
     container.innerHTML = state.services.map(s => `
-        <div class="service-card" data-id="${s.id}">
-            <div class="service-header">
+        <details class="service-card" data-id="${s.id}">
+            <summary class="service-summary">
                 <span class="service-title">${escHtml(s.name || '新服务')}</span>
-                <button class="btn-delete" onclick="removeService(${s.id})" title="删除">×</button>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>服务名称</label>
-                    <input type="text" value="${escAttr(s.name)}"
-                        oninput="updateServiceField(${s.id}, 'name', this.value)"
-                        placeholder="例如: ssh-home">
-                </div>
-                <div class="form-group">
-                    <label>共享密钥 (secretKey)</label>
-                    <div class="input-with-btn">
-                        <input type="text" value="${escAttr(s.secretKey)}"
-                            oninput="updateServiceField(${s.id}, 'secretKey', this.value)"
-                            placeholder="密钥">
-                        <button class="btn-small" onclick="generateRandomService(${s.id}, 'secretKey')">随机</button>
-                    </div>
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>本地地址 (localIP)</label>
-                    <input type="text" value="${escAttr(s.localIP)}"
-                        oninput="updateServiceField(${s.id}, 'localIP', this.value)">
-                </div>
-                <div class="form-group">
-                    <label>本地端口 (localPort)</label>
-                    <input type="number" value="${s.localPort}"
-                        oninput="updateServiceField(${s.id}, 'localPort', this.value)"
-                        placeholder="22">
-                </div>
-                <div class="form-group">
-                    <label>访问端口 (visitorPort)</label>
-                    <input type="number" value="${s.visitorPort}"
-                        oninput="updateServiceField(${s.id}, 'visitorPort', this.value)"
-                        placeholder="6000">
-                </div>
-            </div>
-            <details class="advanced-options">
-                <summary>高级选项</summary>
-                <div class="advanced-content">
-                    <div class="form-row checkbox-row">
-                        <label class="checkbox-label">
-                            <input type="checkbox" ${s.useEncryption ? 'checked' : ''}
-                                onchange="updateServiceField(${s.id}, 'useEncryption', this.checked)">
-                            传输加密 (useEncryption)
-                        </label>
-                        <label class="checkbox-label">
-                            <input type="checkbox" ${s.useCompression ? 'checked' : ''}
-                                onchange="updateServiceField(${s.id}, 'useCompression', this.checked)">
-                            传输压缩 (useCompression)
-                        </label>
+                <span class="service-brief"><span class="brief-text">${escHtml(s.localIP)}:${s.localPort || '?'} → ${s.visitorPort || '?'}</span> <span class="emoji-enc">${s.useEncryption ? '🔒' : '🔓'}</span> <span class="emoji-comp">${s.useCompression ? '📦' : '📄'}</span></span>
+                <button class="btn-delete" onclick="event.stopPropagation(); removeService(${s.id})" title="删除">×</button>
+            </summary>
+            <div class="service-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>服务名称</label>
+                        <input type="text" value="${escAttr(s.name)}"
+                            oninput="updateServiceField(${s.id}, 'name', this.value)"
+                            placeholder="例如: ssh-home">
                     </div>
                     <div class="form-group">
-                        <label>允许用户 (allowUsers)</label>
-                        <input type="text" value="${escAttr(s.allowUsers)}"
-                            oninput="updateServiceField(${s.id}, 'allowUsers', this.value)"
-                            placeholder="* 或 user1,user2">
+                        <label>共享密钥 (secretKey)</label>
+                        <div class="input-with-btn">
+                            <input type="text" value="${escAttr(s.secretKey)}"
+                                oninput="updateServiceField(${s.id}, 'secretKey', this.value)"
+                                placeholder="密钥">
+                            <button class="btn-small" onclick="generateRandomService(${s.id}, 'secretKey')">随机</button>
+                        </div>
                     </div>
                 </div>
-            </details>
-        </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>本地地址 (localIP)</label>
+                        <input type="text" value="${escAttr(s.localIP)}"
+                            oninput="updateServiceField(${s.id}, 'localIP', this.value)">
+                    </div>
+                    <div class="form-group">
+                        <label>本地端口 (localPort)</label>
+                        <input type="number" value="${s.localPort}"
+                            oninput="updateServiceField(${s.id}, 'localPort', this.value)"
+                            placeholder="22">
+                    </div>
+                    <div class="form-group">
+                        <label>👁 访问端口 (bindPort)</label>
+                        <input type="number" class="input-visitor" value="${s.visitorPort}"
+                            oninput="updateServiceField(${s.id}, 'visitorPort', this.value)"
+                            placeholder="6000">
+                    </div>
+                </div>
+                <details class="advanced-options">
+                    <summary>高级选项</summary>
+                    <div class="advanced-content">
+                        <div class="form-row checkbox-row">
+                            <label class="checkbox-label">
+                                <input type="checkbox" ${s.useEncryption ? 'checked' : ''}
+                                    onchange="updateServiceField(${s.id}, 'useEncryption', this.checked)">
+                                传输加密 (useEncryption)
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" ${s.useCompression ? 'checked' : ''}
+                                    onchange="updateServiceField(${s.id}, 'useCompression', this.checked)">
+                                传输压缩 (useCompression)
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label>允许用户 (allowUsers)</label>
+                            <input type="text" value="${escAttr(s.allowUsers)}"
+                                oninput="updateServiceField(${s.id}, 'allowUsers', this.value)"
+                                placeholder="* 或 user1,user2">
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </details>
     `).join('');
 }
 

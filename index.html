@@ -44,7 +44,7 @@
                         </label>
                         <div class="sub-section">
                             <label class="checkbox-label">
-                                <input type="checkbox" id="frpsWebServerEnabled" onchange="onFrpsAdvancedInput()">
+                                <input type="checkbox" id="frpsWebServerEnabled" checked onchange="onFrpsAdvancedInput()">
                                 启用 Web 管理面板
                             </label>
                             <div class="sub-fields">
@@ -129,10 +129,11 @@
                         <div class="form-group">
                             <label>代理 URL (transport.proxyURL)</label>
                             <input type="text" id="frpcProxyURL" placeholder="http://user:pass@proxy:port" oninput="onFrpcAdvancedInput()">
+                            <span class="hint">支持 http:// socks5:// ntlm:// 协议</span>
                         </div>
                         <div class="sub-section">
                             <label class="checkbox-label">
-                                <input type="checkbox" id="frpcWebServerEnabled" onchange="onFrpcAdvancedInput()">
+                                <input type="checkbox" id="frpcWebServerEnabled" checked onchange="onFrpcAdvancedInput()">
                                 启用 Web 管理面板
                             </label>
                             <div class="sub-fields">
