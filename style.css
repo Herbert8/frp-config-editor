@@ -128,6 +128,10 @@ main {
     gap: 12px;
 }
 
+::placeholder {
+    color: #c0c4cc;
+}
+
 .form-group {
     flex: 1;
     margin-bottom: 12px;
@@ -158,6 +162,10 @@ main {
 
 .form-group input:focus {
     border-color: var(--primary);
+}
+
+.input-visitor {
+    background: #fefce8;
 }
 
 .input-with-btn {

@@ -183,6 +183,19 @@ function removeService(id) {
     updateOutput();
 }
 
+function updateServiceBrief(id) {
+    const card = document.querySelector(`.service-card[data-id="${id}"]`);
+    if (!card) return;
+    const svc = state.services.find(s => s.id === id);
+    if (!svc) return;
+    const text = card.querySelector('.brief-text');
+    if (text) text.textContent = `${svc.localIP}:${svc.localPort || '?'} → ${svc.visitorPort || '?'}`;
+    const enc = card.querySelector('.emoji-enc');
+    if (enc) enc.textContent = svc.useEncryption ? '🔒' : '🔓';
+    const comp = card.querySelector('.emoji-comp');
+    if (comp) comp.textContent = svc.useCompression ? '📦' : '📄';
+}
+
 function updateServiceField(id, field, value) {
     const svc = state.services.find(s => s.id === id);
     if (!svc) return;
@@ -203,15 +216,8 @@ function updateServiceField(id, field, value) {
         }
     }
 
-    if (field === 'localPort' || field === 'visitorPort') {
-        const card = document.querySelector(`.service-card[data-id="${id}"]`);
-        if (card) {
-            const brief = card.querySelector('.service-brief');
-            if (brief) {
-                const svc2 = state.services.find(s => s.id === id);
-                brief.textContent = `${svc2.localPort || '?'} → ${svc2.visitorPort || '?'}`;
-            }
-        }
+    if (['localIP', 'localPort', 'visitorPort', 'useEncryption', 'useCompression'].includes(field)) {
+        updateServiceBrief(id);
     }
 
     saveToStorage();
@@ -230,7 +236,7 @@ function renderServices() {
         <details class="service-card" data-id="${s.id}">
             <summary class="service-summary">
                 <span class="service-title">${escHtml(s.name || '新服务')}</span>
-                <span class="service-brief">${s.localPort || '?'} → ${s.visitorPort || '?'}</span>
+                <span class="service-brief"><span class="brief-text">${escHtml(s.localIP)}:${s.localPort || '?'} → ${s.visitorPort || '?'}</span> <span class="emoji-enc">${s.useEncryption ? '🔒' : '🔓'}</span> <span class="emoji-comp">${s.useCompression ? '📦' : '📄'}</span></span>
                 <button class="btn-delete" onclick="event.stopPropagation(); removeService(${s.id})" title="删除">×</button>
             </summary>
             <div class="service-body">
@@ -264,8 +270,8 @@ function renderServices() {
                             placeholder="22">
                     </div>
                     <div class="form-group">
-                        <label>访问端口 (visitorPort)</label>
-                        <input type="number" value="${s.visitorPort}"
+                        <label>👁 访问端口 (bindPort)</label>
+                        <input type="number" class="input-visitor" value="${s.visitorPort}"
                             oninput="updateServiceField(${s.id}, 'visitorPort', this.value)"
                             placeholder="6000">
                     </div>
