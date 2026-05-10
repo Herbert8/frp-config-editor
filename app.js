@@ -1,8 +1,43 @@
+// 默认值
+const DEFAULTS = {
+    frps: {
+        bindAddr: '0.0.0.0',
+        bindPort: 7000,
+        authMethod: 'token',
+        authToken: '',
+        tlsForce: false,
+        webServerEnabled: false,
+        webServerAddr: '127.0.0.1',
+        webServerPort: 7500,
+        webServerUser: 'admin',
+        webServerPassword: 'admin',
+        logEnabled: false,
+        logTo: './frps.log',
+        logLevel: 'info',
+        logMaxDays: 3
+    },
+    frpc: {
+        user: '',
+        serverAddr: '',
+        serverPort: 7000,
+        tlsEnable: false,
+        proxyURL: '',
+        webServerEnabled: false,
+        webServerAddr: '127.0.0.1',
+        webServerPort: 7400,
+        webServerUser: 'admin',
+        webServerPassword: 'admin',
+        logEnabled: false,
+        logTo: './frpc.log',
+        logLevel: 'info',
+        logMaxDays: 3
+    }
+};
+
 // 状态管理
 const state = {
-    serverAddr: '',
-    bindPort: 7000,
-    authToken: '',
+    frps: { ...DEFAULTS.frps },
+    frpc: { ...DEFAULTS.frpc },
     services: []
 };
 
@@ -19,20 +54,106 @@ function init() {
     updateOutput();
 }
 
-// ========== 服务器配置表单 ==========
+// ========== 表单 ↔ State 同步 ==========
 
-function onServerInput() {
-    state.serverAddr = document.getElementById('serverAddr').value.trim();
-    state.bindPort = parseInt(document.getElementById('bindPort').value) || 7000;
-    state.authToken = document.getElementById('authToken').value;
+function onFrpsInput() {
+    const f = state.frps;
+    f.bindAddr = document.getElementById('frpsBindAddr').value.trim();
+    f.bindPort = parseInt(document.getElementById('frpsBindPort').value) || 7000;
+    f.authToken = document.getElementById('frpsAuthToken').value;
     saveToStorage();
     updateOutput();
 }
 
+function onFrpsAdvancedInput() {
+    const f = state.frps;
+    f.tlsForce = document.getElementById('frpsTlsForce').checked;
+    f.webServerEnabled = document.getElementById('frpsWebServerEnabled').checked;
+    f.webServerAddr = document.getElementById('frpsWebServerAddr').value.trim();
+    f.webServerPort = parseInt(document.getElementById('frpsWebServerPort').value) || 7500;
+    f.webServerUser = document.getElementById('frpsWebServerUser').value;
+    f.webServerPassword = document.getElementById('frpsWebServerPassword').value;
+    f.logEnabled = document.getElementById('frpsLogEnabled').checked;
+    f.logTo = document.getElementById('frpsLogTo').value.trim();
+    f.logLevel = document.getElementById('frpsLogLevel').value;
+    f.logMaxDays = parseInt(document.getElementById('frpsLogMaxDays').value) || 3;
+    toggleAdvancedFields('frps');
+    saveToStorage();
+    updateOutput();
+}
+
+function onFrpcInput() {
+    const c = state.frpc;
+    c.user = document.getElementById('frpcUser').value.trim();
+    c.serverAddr = document.getElementById('frpcServerAddr').value.trim();
+    c.serverPort = parseInt(document.getElementById('frpcServerPort').value) || 7000;
+    saveToStorage();
+    updateOutput();
+}
+
+function onFrpcAdvancedInput() {
+    const c = state.frpc;
+    c.tlsEnable = document.getElementById('frpcTlsEnable').checked;
+    c.proxyURL = document.getElementById('frpcProxyURL').value.trim();
+    c.webServerEnabled = document.getElementById('frpcWebServerEnabled').checked;
+    c.webServerAddr = document.getElementById('frpcWebServerAddr').value.trim();
+    c.webServerPort = parseInt(document.getElementById('frpcWebServerPort').value) || 7400;
+    c.webServerUser = document.getElementById('frpcWebServerUser').value;
+    c.webServerPassword = document.getElementById('frpcWebServerPassword').value;
+    c.logEnabled = document.getElementById('frpcLogEnabled').checked;
+    c.logTo = document.getElementById('frpcLogTo').value.trim();
+    c.logLevel = document.getElementById('frpcLogLevel').value;
+    c.logMaxDays = parseInt(document.getElementById('frpcLogMaxDays').value) || 3;
+    toggleAdvancedFields('frpc');
+    saveToStorage();
+    updateOutput();
+}
+
+function toggleAdvancedFields(prefix) {
+    const enabled = document.getElementById(prefix + 'WebServerEnabled').checked;
+    const fields = document.querySelectorAll(`[data-group="${prefix}-webserver"]`);
+    fields.forEach(el => el.disabled = !enabled);
+
+    const logEnabled = document.getElementById(prefix + 'LogEnabled').checked;
+    const logFields = document.querySelectorAll(`[data-group="${prefix}-log"]`);
+    logFields.forEach(el => el.disabled = !logEnabled);
+}
+
 function syncStateToForm() {
-    document.getElementById('serverAddr').value = state.serverAddr;
-    document.getElementById('bindPort').value = state.bindPort;
-    document.getElementById('authToken').value = state.authToken;
+    const f = state.frps;
+    document.getElementById('frpsBindAddr').value = f.bindAddr;
+    document.getElementById('frpsBindPort').value = f.bindPort;
+    document.getElementById('frpsAuthToken').value = f.authToken;
+
+    document.getElementById('frpsTlsForce').checked = f.tlsForce;
+    document.getElementById('frpsWebServerEnabled').checked = f.webServerEnabled;
+    document.getElementById('frpsWebServerAddr').value = f.webServerAddr;
+    document.getElementById('frpsWebServerPort').value = f.webServerPort;
+    document.getElementById('frpsWebServerUser').value = f.webServerUser;
+    document.getElementById('frpsWebServerPassword').value = f.webServerPassword;
+    document.getElementById('frpsLogEnabled').checked = f.logEnabled;
+    document.getElementById('frpsLogTo').value = f.logTo;
+    document.getElementById('frpsLogLevel').value = f.logLevel;
+    document.getElementById('frpsLogMaxDays').value = f.logMaxDays;
+    toggleAdvancedFields('frps');
+
+    const c = state.frpc;
+    document.getElementById('frpcUser').value = c.user;
+    document.getElementById('frpcServerAddr').value = c.serverAddr;
+    document.getElementById('frpcServerPort').value = c.serverPort;
+
+    document.getElementById('frpcTlsEnable').checked = c.tlsEnable;
+    document.getElementById('frpcProxyURL').value = c.proxyURL;
+    document.getElementById('frpcWebServerEnabled').checked = c.webServerEnabled;
+    document.getElementById('frpcWebServerAddr').value = c.webServerAddr;
+    document.getElementById('frpcWebServerPort').value = c.webServerPort;
+    document.getElementById('frpcWebServerUser').value = c.webServerUser;
+    document.getElementById('frpcWebServerPassword').value = c.webServerPassword;
+    document.getElementById('frpcLogEnabled').checked = c.logEnabled;
+    document.getElementById('frpcLogTo').value = c.logTo;
+    document.getElementById('frpcLogLevel').value = c.logLevel;
+    document.getElementById('frpcLogMaxDays').value = c.logMaxDays;
+    toggleAdvancedFields('frpc');
 }
 
 // ========== 服务管理 ==========
@@ -44,8 +165,11 @@ function addService() {
         name: '',
         localIP: '127.0.0.1',
         localPort: '',
+        secretKey: '',
         visitorPort: '',
-        secretKey: ''
+        useEncryption: true,
+        useCompression: true,
+        allowUsers: '*'
     });
     renderServices();
     saveToStorage();
@@ -65,6 +189,8 @@ function updateServiceField(id, field, value) {
 
     if (['localPort', 'visitorPort'].includes(field)) {
         svc[field] = parseInt(value) || 0;
+    } else if (['useEncryption', 'useCompression'].includes(field)) {
+        svc[field] = value;
     } else {
         svc[field] = value;
     }
@@ -128,6 +254,29 @@ function renderServices() {
                         placeholder="6000">
                 </div>
             </div>
+            <details class="advanced-options">
+                <summary>高级选项</summary>
+                <div class="advanced-content">
+                    <div class="form-row checkbox-row">
+                        <label class="checkbox-label">
+                            <input type="checkbox" ${s.useEncryption ? 'checked' : ''}
+                                onchange="updateServiceField(${s.id}, 'useEncryption', this.checked)">
+                            传输加密 (useEncryption)
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" ${s.useCompression ? 'checked' : ''}
+                                onchange="updateServiceField(${s.id}, 'useCompression', this.checked)">
+                            传输压缩 (useCompression)
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>允许用户 (allowUsers)</label>
+                        <input type="text" value="${escAttr(s.allowUsers)}"
+                            oninput="updateServiceField(${s.id}, 'allowUsers', this.value)"
+                            placeholder="* 或 user1,user2">
+                    </div>
+                </div>
+            </details>
         </div>
     `).join('');
 }
@@ -138,22 +287,74 @@ function tomlValue(v) {
     return typeof v === 'number' ? v : `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
+function tomlBool(val) {
+    return val ? 'true' : 'false';
+}
+
+function appendWebServer(lines, prefix, ws) {
+    lines.push(`${prefix}.addr = ${tomlValue(ws.addr)}`);
+    lines.push(`${prefix}.port = ${ws.port}`);
+    lines.push(`${prefix}.user = ${tomlValue(ws.user)}`);
+    lines.push(`${prefix}.password = ${tomlValue(ws.password)}`);
+}
+
+function appendLog(lines, log) {
+    lines.push(`log.to = ${tomlValue(log.to)}`);
+    lines.push(`log.level = ${tomlValue(log.level)}`);
+    lines.push(`log.maxDays = ${log.maxDays}`);
+}
+
 function generateFrpsToml() {
+    const f = state.frps;
     let lines = [];
-    lines.push(`bindPort = ${state.bindPort}`);
-    if (state.authToken) {
-        lines.push(`auth.token = ${tomlValue(state.authToken)}`);
+    lines.push(`bindAddr = ${tomlValue(f.bindAddr)}`);
+    lines.push(`bindPort = ${f.bindPort}`);
+    lines.push(`auth.method = ${tomlValue(f.authMethod)}`);
+    if (f.authToken) {
+        lines.push(`auth.token = ${tomlValue(f.authToken)}`);
+    }
+    lines.push(`transport.tls.force = ${tomlBool(f.tlsForce)}`);
+    if (f.webServerEnabled) {
+        appendWebServer(lines, 'webServer', {
+            addr: f.webServerAddr,
+            port: f.webServerPort,
+            user: f.webServerUser,
+            password: f.webServerPassword
+        });
+    }
+    if (f.logEnabled) {
+        appendLog(lines, { to: f.logTo, level: f.logLevel, maxDays: f.logMaxDays });
     }
     return lines.join('\n');
 }
 
 function generateFrpcServerToml() {
-    const addr = state.serverAddr || 'x.x.x.x';
+    const f = state.frps;
+    const c = state.frpc;
     let lines = [];
-    lines.push(`serverAddr = ${tomlValue(addr)}`);
-    lines.push(`serverPort = ${state.bindPort}`);
-    if (state.authToken) {
-        lines.push(`auth.token = ${tomlValue(state.authToken)}`);
+    if (c.user) {
+        lines.push(`user = ${tomlValue(c.user)}`);
+    }
+    lines.push(`serverAddr = ${tomlValue(c.serverAddr || 'x.x.x.x')}`);
+    lines.push(`serverPort = ${c.serverPort}`);
+    lines.push(`auth.method = ${tomlValue(f.authMethod)}`);
+    if (f.authToken) {
+        lines.push(`auth.token = ${tomlValue(f.authToken)}`);
+    }
+    lines.push(`transport.tls.enable = ${tomlBool(c.tlsEnable)}`);
+    if (c.proxyURL) {
+        lines.push(`transport.proxyURL = ${tomlValue(c.proxyURL)}`);
+    }
+    if (c.webServerEnabled) {
+        appendWebServer(lines, 'webServer', {
+            addr: c.webServerAddr,
+            port: c.webServerPort,
+            user: c.webServerUser,
+            password: c.webServerPassword
+        });
+    }
+    if (c.logEnabled) {
+        appendLog(lines, { to: c.logTo, level: c.logLevel, maxDays: c.logMaxDays });
     }
     for (const svc of state.services) {
         lines.push('');
@@ -165,20 +366,48 @@ function generateFrpcServerToml() {
         }
         lines.push(`localIP = ${tomlValue(svc.localIP)}`);
         lines.push(`localPort = ${svc.localPort || 0}`);
+        lines.push(`transport.useEncryption = ${tomlBool(svc.useEncryption)}`);
+        lines.push(`transport.useCompression = ${tomlBool(svc.useCompression)}`);
+        if (svc.allowUsers) {
+            const users = svc.allowUsers.split(',').map(u => u.trim()).filter(Boolean);
+            if (users.length === 1) {
+                lines.push(`allowUsers = [${tomlValue(users[0])}]`);
+            } else if (users.length > 1) {
+                lines.push(`allowUsers = [${users.map(u => tomlValue(u)).join(', ')}]`);
+            }
+        }
     }
     return lines.join('\n');
 }
 
 function generateFrpcVisitorToml() {
-    const addr = state.serverAddr || 'x.x.x.x';
+    const f = state.frps;
+    const c = state.frpc;
     let lines = [];
-    lines.push(`serverAddr = ${tomlValue(addr)}`);
-    lines.push(`serverPort = ${state.bindPort}`);
-    if (state.authToken) {
-        lines.push(`auth.token = ${tomlValue(state.authToken)}`);
+    lines.push(`serverAddr = ${tomlValue(c.serverAddr || 'x.x.x.x')}`);
+    lines.push(`serverPort = ${c.serverPort}`);
+    lines.push(`auth.method = ${tomlValue(f.authMethod)}`);
+    if (f.authToken) {
+        lines.push(`auth.token = ${tomlValue(f.authToken)}`);
+    }
+    lines.push(`transport.tls.enable = ${tomlBool(c.tlsEnable)}`);
+    if (c.proxyURL) {
+        lines.push(`transport.proxyURL = ${tomlValue(c.proxyURL)}`);
+    }
+    if (c.webServerEnabled) {
+        appendWebServer(lines, 'webServer', {
+            addr: c.webServerAddr,
+            port: c.webServerPort,
+            user: c.webServerUser,
+            password: c.webServerPassword
+        });
+    }
+    if (c.logEnabled) {
+        appendLog(lines, { to: c.logTo, level: c.logLevel, maxDays: c.logMaxDays });
     }
     for (const svc of state.services) {
         const name = svc.name || 'unnamed';
+        const serverName = c.user ? `${c.user}.${name}` : name;
         lines.push('');
         lines.push('[[visitors]]');
         lines.push(`name = ${tomlValue(name + '-visitor')}`);
@@ -186,7 +415,7 @@ function generateFrpcVisitorToml() {
         if (svc.secretKey) {
             lines.push(`secretKey = ${tomlValue(svc.secretKey)}`);
         }
-        lines.push(`serverName = ${tomlValue(name)}`);
+        lines.push(`serverName = ${tomlValue(serverName)}`);
         lines.push('bindAddr = "127.0.0.1"');
         lines.push(`bindPort = ${svc.visitorPort || 0}`);
     }
@@ -218,7 +447,9 @@ function randomHex(bytes) {
 
 function generateRandom(fieldId) {
     document.getElementById(fieldId).value = randomHex(16);
-    onServerInput();
+    if (fieldId.startsWith('frps')) {
+        onFrpsInput();
+    }
 }
 
 function generateRandomService(id, field) {
@@ -283,13 +514,28 @@ function loadFromStorage() {
         const saved = localStorage.getItem('frp-stcp-config');
         if (saved) {
             const parsed = JSON.parse(saved);
-            state.serverAddr = parsed.serverAddr || '';
-            state.bindPort = parsed.bindPort || 7000;
-            state.authToken = parsed.authToken || '';
-            state.services = parsed.services || [];
+            // 兼容旧格式（扁平 state）和新格式
+            if (parsed.frps) {
+                Object.assign(state.frps, parsed.frps);
+                Object.assign(state.frpc, parsed.frpc);
+                state.services = parsed.services || [];
+            } else {
+                // 旧格式迁移
+                state.frps.bindPort = parsed.bindPort || 7000;
+                state.frps.authToken = parsed.authToken || '';
+                state.frpc.serverAddr = parsed.serverAddr || '';
+                state.frpc.serverPort = parsed.bindPort || 7000;
+                state.services = parsed.services || [];
+            }
             serviceIdCounter = state.services.length > 0
                 ? Math.max(...state.services.map(s => s.id))
                 : 0;
+            // 为旧服务补充新字段
+            state.services.forEach(s => {
+                s.useEncryption = s.useEncryption ?? true;
+                s.useCompression = s.useCompression ?? true;
+                s.allowUsers = s.allowUsers ?? '*';
+            });
         }
     } catch (e) {
         console.warn('加载配置失败:', e);
@@ -300,9 +546,8 @@ function loadFromStorage() {
 
 function clearAll() {
     if (!confirm('确定清空所有配置？')) return;
-    state.serverAddr = '';
-    state.bindPort = 7000;
-    state.authToken = '';
+    state.frps = { ...DEFAULTS.frps };
+    state.frpc = { ...DEFAULTS.frpc };
     state.services = [];
     serviceIdCounter = 0;
     syncStateToForm();
