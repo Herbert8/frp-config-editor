@@ -9,7 +9,7 @@
 <body>
     <header>
         <h1>FRP STCP 配置生成器</h1>
-        <p class="subtitle">填写配置，自动生成三端 frp TOML 文件</p>
+        <p class="subtitle">填写配置，自动生成多端 frp TOML 文件</p>
     </header>
 
     <main>
@@ -35,7 +35,7 @@
                         <button class="btn-small" onclick="generateRandom('frpsAuthToken')">随机生成</button>
                     </div>
                 </div>
-                <details class="advanced-options" id="frpsAdvanced">
+                <details class="advanced-options">
                     <summary>高级选项</summary>
                     <div class="advanced-content">
                         <label class="checkbox-label">
@@ -102,24 +102,30 @@
                 </details>
             </section>
 
-            <!-- Card 2: frpc 客户端配置 -->
+            <!-- Card 2: 共享连接配置 -->
+            <section class="card card-connection">
+                <h2>连接配置</h2>
+                <div class="form-row">
+                    <div class="form-group flex-2">
+                        <label for="serverAddr">服务器地址 (serverAddr)</label>
+                        <input type="text" id="serverAddr" placeholder="例如: 1.2.3.4 或 frp.example.com" oninput="onConnectionInput()">
+                    </div>
+                    <div class="form-group">
+                        <label for="serverPort">服务器端口 (serverPort)</label>
+                        <input type="number" id="serverPort" value="7000" oninput="onConnectionInput()">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Card 3: frpc 客户端（多实例） -->
             <section class="card card-frpc">
-                <h2>frpc 客户端配置</h2>
+                <h2>frpc 客户端</h2>
+                <div class="frpc-tabs" id="frpcTabs"></div>
                 <div class="form-group">
                     <label for="frpcUser">用户名 (user) <span class="hint">可选，设置后代理名变为 {user}.{name}</span></label>
                     <input type="text" id="frpcUser" placeholder="例如: mocha-dev" oninput="onFrpcInput()">
                 </div>
-                <div class="form-row">
-                    <div class="form-group flex-2">
-                        <label for="frpcServerAddr">服务器地址 (serverAddr)</label>
-                        <input type="text" id="frpcServerAddr" placeholder="例如: 1.2.3.4 或 frp.example.com" oninput="onFrpcInput()">
-                    </div>
-                    <div class="form-group">
-                        <label for="frpcServerPort">服务器端口 (serverPort)</label>
-                        <input type="number" id="frpcServerPort" value="7000" oninput="onFrpcInput()">
-                    </div>
-                </div>
-                <details class="advanced-options" id="frpcAdvanced">
+                <details class="advanced-options">
                     <summary>高级选项</summary>
                     <div class="advanced-content">
                         <label class="checkbox-label">
@@ -189,16 +195,16 @@
                         </div>
                     </div>
                 </details>
-            </section>
 
-            <!-- Card 3: STCP 服务列表 -->
-            <section class="card card-services">
-                <div class="card-header">
-                    <h2>STCP 服务列表</h2>
-                    <button class="btn-primary" onclick="addService()">+ 添加服务</button>
-                </div>
-                <div id="servicesList">
-                    <p class="empty-hint">暂无服务，点击上方按钮添加</p>
+                <!-- 服务列表内嵌 -->
+                <div class="card-inner">
+                    <div class="card-header">
+                        <h2 id="servicesTitle">STCP 服务</h2>
+                        <button class="btn-primary" onclick="addService()">+ 添加服务</button>
+                    </div>
+                    <div id="servicesList">
+                        <p class="empty-hint">暂无服务，点击上方按钮添加</p>
+                    </div>
                 </div>
             </section>
 
@@ -209,55 +215,8 @@
 
         <!-- 右栏：配置输出 -->
         <div class="panel output-panel">
-            <div class="tabs">
-                <button class="tab active" data-tab="frps" onclick="switchTab('frps')">
-                    frps.toml
-                    <span class="tab-label">服务器</span>
-                </button>
-                <button class="tab" data-tab="frpc-server" onclick="switchTab('frpc-server')">
-                    frpc-server.toml
-                    <span class="tab-label">服务端</span>
-                </button>
-                <button class="tab" data-tab="frpc-visitor" onclick="switchTab('frpc-visitor')">
-                    frpc-visitor.toml
-                    <span class="tab-label">访问端</span>
-                </button>
-            </div>
-
-            <div class="tab-panes">
-                <div class="tab-pane active" id="pane-frps">
-                    <div class="pane-header">
-                        <span class="deploy-hint">部署到公网服务器</span>
-                        <div class="pane-actions">
-                            <button class="btn-small" onclick="copyConfig('frps')">复制</button>
-                            <button class="btn-small" onclick="downloadConfig('frps')">下载</button>
-                        </div>
-                    </div>
-                    <pre><code id="output-frps"></code></pre>
-                </div>
-
-                <div class="tab-pane" id="pane-frpc-server">
-                    <div class="pane-header">
-                        <span class="deploy-hint">部署到暴露服务的机器</span>
-                        <div class="pane-actions">
-                            <button class="btn-small" onclick="copyConfig('frpc-server')">复制</button>
-                            <button class="btn-small" onclick="downloadConfig('frpc-server')">下载</button>
-                        </div>
-                    </div>
-                    <pre><code id="output-frpc-server"></code></pre>
-                </div>
-
-                <div class="tab-pane" id="pane-frpc-visitor">
-                    <div class="pane-header">
-                        <span class="deploy-hint">部署到需要访问服务的机器</span>
-                        <div class="pane-actions">
-                            <button class="btn-small" onclick="copyConfig('frpc-visitor')">复制</button>
-                            <button class="btn-small" onclick="downloadConfig('frpc-visitor')">下载</button>
-                        </div>
-                    </div>
-                    <pre><code id="output-frpc-visitor"></code></pre>
-                </div>
-            </div>
+            <div class="tabs" id="outputTabs"></div>
+            <div class="tab-panes" id="outputPanes"></div>
         </div>
     </main>
 

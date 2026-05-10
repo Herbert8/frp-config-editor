@@ -91,14 +91,154 @@ main {
     border-color: #93c5fd;
 }
 
+.card-connection {
+    background: #e0e7ff;
+    border-color: #a5b4fc;
+}
+
 .card-frpc {
     background: #d1fae5;
     border-color: #6ee7b7;
 }
 
+/* frpc 实例标签栏 */
+.frpc-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.frpc-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: white;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--text);
+    transition: all 0.2s;
+}
+
+.frpc-tab:hover {
+    background: #f0f0f0;
+}
+
+.frpc-tab.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+}
+
+.frpc-tab-del {
+    background: none;
+    border: none;
+    color: inherit;
+    opacity: 0.4;
+    cursor: pointer;
+    padding: 0 2px;
+    font-size: 0.9rem;
+    line-height: 1;
+    transition: opacity 0.2s;
+}
+
+.frpc-tab-del:hover {
+    opacity: 1;
+    color: var(--danger);
+}
+
+.frpc-tab-del.confirming {
+    opacity: 1;
+    color: white;
+    background: var(--danger);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.7rem;
+}
+
+/* 确认弹窗 */
+.confirm-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.confirm-box {
+    max-width: 400px;
+    width: 90%;
+}
+
+.confirm-box h2 {
+    color: var(--danger);
+}
+
+.confirm-box p {
+    font-size: 0.85rem;
+    margin: 8px 0;
+    color: var(--text);
+}
+
+.confirm-box input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    outline: none;
+    margin: 8px 0;
+}
+
+.confirm-box input:focus {
+    border-color: var(--danger);
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.frpc-tab.active .frpc-tab-del:hover {
+    color: #fecaca;
+}
+
+.frpc-tab-add {
+    padding: 4px 10px;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+}
+
+.frpc-tab-add:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
 .card-services {
     background: #fee2e2;
     border-color: #fca5a5;
+}
+
+.card-inner {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.card-inner .card-header {
+    margin-bottom: 8px;
 }
 
 .card + .card {
@@ -252,6 +392,18 @@ main {
     color: white;
 }
 
+.btn-danger:disabled {
+    background: transparent;
+    color: #d1d5db;
+    border-color: #e5e7eb;
+    cursor: not-allowed;
+}
+
+.btn-danger:disabled:hover {
+    background: transparent;
+    color: #d1d5db;
+}
+
 .btn-delete {
     background: none;
     border: none;
@@ -358,11 +510,13 @@ main {
     gap: 2px;
     background: var(--border);
     border-radius: var(--radius) var(--radius) 0 0;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
 }
 
 .tab {
-    flex: 1;
+    flex-shrink: 0;
     padding: 10px 16px;
     border: none;
     background: #f3f4f6;
