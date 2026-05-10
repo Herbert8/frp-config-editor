@@ -626,7 +626,7 @@ function updateOutput() {
                         <button class="btn-small" onclick="downloadConfig('${t.key}')">下载</button>
                     </div>
                 </div>
-                <pre><code>${escHtml(content)}</code></pre>
+                <pre><code>${highlightToml(escHtml(content))}</code></pre>
             </div>
         `;
     }).join('');
@@ -796,4 +796,31 @@ function escHtml(str) {
 
 function escAttr(str) {
     return str.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function highlightToml(html) {
+    // 先保护已有 HTML 实体，避免正则误匹配
+    const tokens = [];
+    let idx = 0;
+    html = html.replace(/&[a-z]+;|&#\d+;/g, m => {
+        tokens.push(m);
+        return `\x00T${idx++}\x00`;
+    });
+
+    // 注释
+    html = html.replace(/(#.*)/g, '<span class="hl-comment">$1</span>');
+    // 段落头 [[...]]
+    html = html.replace(/(\[\[.*?\]\])/g, '<span class="hl-section">$1</span>');
+    // 布尔值
+    html = html.replace(/\b(true|false)\b/g, '<span class="hl-bool">$1</span>');
+    // 字符串 "..."
+    html = html.replace(/(&quot;.*?&quot;)/g, '<span class="hl-string">$1</span>');
+    // 数字（独立的数字，不在标签内）
+    html = html.replace(/(?<![a-zA-Z"-])\b(\d+)\b/g, '<span class="hl-number">$1</span>');
+    // 键名（xxx.yyy = 之前的部分）
+    html = html.replace(/^(\s*)([\w.]+)(\s*=)/gm, '$1<span class="hl-key">$2</span>$3');
+
+    // 恢复保护的实体
+    html = html.replace(/\x00T(\d+)\x00/g, (_, i) => tokens[i]);
+    return html;
 }
