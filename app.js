@@ -1,25 +1,28 @@
-// 默认值
-const DEFAULTS = {
-    frps: {
-        bindAddr: '0.0.0.0',
-        bindPort: 7000,
-        authMethod: 'token',
-        authToken: '',
-        tlsForce: false,
-        webServerEnabled: true,
-        webServerAddr: '127.0.0.1',
-        webServerPort: 7500,
-        webServerUser: 'admin',
-        webServerPassword: 'admin',
-        logEnabled: false,
-        logTo: './frps.log',
-        logLevel: 'info',
-        logMaxDays: 3
-    },
-    frpc: {
-        user: '',
-        serverAddr: '',
-        serverPort: 7000,
+// ========== 默认值 ==========
+
+const PRESET_FRPC_WEB = 'frpc-web-config';
+
+const DEFAULTS_FRPS = {
+    bindAddr: '0.0.0.0',
+    bindPort: 7000,
+    authMethod: 'token',
+    authToken: '',
+    tlsForce: false,
+    webServerEnabled: true,
+    webServerAddr: '127.0.0.1',
+    webServerPort: 7500,
+    webServerUser: 'admin',
+    webServerPassword: 'admin',
+    logEnabled: false,
+    logTo: './frps.log',
+    logLevel: 'info',
+    logMaxDays: 3
+};
+
+function createDefaultFrpcInstance(user = '') {
+    return {
+        id: ++frpcIdCounter,
+        user,
         tlsEnable: false,
         proxyURL: '',
         webServerEnabled: true,
@@ -30,35 +33,47 @@ const DEFAULTS = {
         logEnabled: false,
         logTo: './frpc.log',
         logLevel: 'info',
-        logMaxDays: 3
-    }
-};
+        logMaxDays: 3,
+        services: []
+    };
+}
 
-// 状态管理
+// ========== 状态管理 ==========
+
 const state = {
-    frps: { ...DEFAULTS.frps },
-    frpc: { ...DEFAULTS.frpc },
-    services: []
+    frps: { ...DEFAULTS_FRPS },
+    serverAddr: '',
+    serverPort: 7000,
+    frpcList: [],
+    activeFrpcId: null
 };
 
+let frpcIdCounter = 0;
 let serviceIdCounter = 0;
+
+function getActiveFrpc() {
+    return state.frpcList.find(f => f.id === state.activeFrpcId);
+}
 
 // ========== 初始化 ==========
 
 document.addEventListener('DOMContentLoaded', init);
 
-// 预置服务名称常量
-const PRESET_FRPC_WEB = 'frpc-web-config';
-
 function init() {
     loadFromStorage();
+    if (state.frpcList.length === 0) {
+        const inst = createDefaultFrpcInstance('client-1');
+        state.frpcList.push(inst);
+        state.activeFrpcId = inst.id;
+    }
     syncStateToForm();
+    renderFrpcTabs();
     syncFrpcWebService();
     renderServices();
     updateOutput();
 }
 
-// ========== 表单 ↔ State 同步 ==========
+// ========== frps 表单同步 ==========
 
 function onFrpsInput() {
     const f = state.frps;
@@ -81,22 +96,117 @@ function onFrpsAdvancedInput() {
     f.logTo = document.getElementById('frpsLogTo').value.trim();
     f.logLevel = document.getElementById('frpsLogLevel').value;
     f.logMaxDays = parseInt(document.getElementById('frpsLogMaxDays').value) || 3;
-    toggleAdvancedFields('frps');
+    toggleGroupDisabled('frps-webserver', !f.webServerEnabled);
+    toggleGroupDisabled('frps-log', !f.logEnabled);
     saveToStorage();
     updateOutput();
 }
 
+// ========== 共享连接配置 ==========
+
+function onConnectionInput() {
+    state.serverAddr = document.getElementById('serverAddr').value.trim();
+    state.serverPort = parseInt(document.getElementById('serverPort').value) || 7000;
+    saveToStorage();
+    updateOutput();
+}
+
+// ========== frpc 实例管理 ==========
+
+function addFrpc() {
+    const idx = state.frpcList.length + 1;
+    const inst = createDefaultFrpcInstance(`client-${idx}`);
+    state.frpcList.push(inst);
+    state.activeFrpcId = inst.id;
+    syncFrpcWebService();
+    syncStateToForm();
+    renderFrpcTabs();
+    renderServices();
+    saveToStorage();
+    updateOutput();
+}
+
+function removeFrpc(id) {
+    if (state.frpcList.length <= 1) return;
+    state.frpcList = state.frpcList.filter(f => f.id !== id);
+    if (state.activeFrpcId === id) {
+        state.activeFrpcId = state.frpcList[0].id;
+    }
+    syncStateToForm();
+    renderFrpcTabs();
+    renderServices();
+    saveToStorage();
+    updateOutput();
+}
+
+function switchFrpc(id) {
+    state.activeFrpcId = id;
+    syncStateToForm();
+    renderFrpcTabs();
+    renderServices();
+}
+
+function renderFrpcTabs() {
+    const container = document.getElementById('frpcTabs');
+    if (!container) return;
+    container.innerHTML = state.frpcList.map(f => {
+        const active = f.id === state.activeFrpcId;
+        return `<span class="frpc-tab${active ? ' active' : ''}" onclick="switchFrpc(${f.id})">
+            ${escHtml(f.user || '新客户端')}
+            ${state.frpcList.length > 1 ? `<button class="frpc-tab-del" data-frpc-id="${f.id}" onclick="event.stopPropagation(); onFrpcTabDel(this, ${f.id})" title="删除">×</button>` : ''}
+        </span>`;
+    }).join('') + `<button class="frpc-tab-add" onclick="addFrpc()">+</button>`;
+}
+
+function onFrpcTabDel(btn, id) {
+    const inst = state.frpcList.find(f => f.id === id);
+    if (!inst) return;
+    const name = inst.user || '新客户端';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'confirm-overlay';
+    overlay.innerHTML = `
+        <div class="confirm-box card">
+            <h2>确认删除</h2>
+            <p>即将删除客户端 <strong>${escHtml(name)}</strong> 及其所有服务，此操作不可恢复。</p>
+            <p>请输入 <strong>${escHtml(name)}</strong> 以确认删除：</p>
+            <input type="text" id="confirmDeleteInput" placeholder="${escAttr(name)}" autofocus>
+            <div class="confirm-actions">
+                <button class="btn-secondary" onclick="this.closest('.confirm-overlay').remove()">取消</button>
+                <button class="btn-danger" id="confirmDeleteBtn" disabled>删除</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const input = overlay.querySelector('#confirmDeleteInput');
+    const delBtn = overlay.querySelector('#confirmDeleteBtn');
+    input.addEventListener('input', () => {
+        delBtn.disabled = input.value.trim() !== name;
+    });
+    delBtn.addEventListener('click', () => {
+        overlay.remove();
+        removeFrpc(id);
+    });
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) overlay.remove();
+    });
+}
+
 function onFrpcInput() {
-    const c = state.frpc;
+    const c = getActiveFrpc();
+    if (!c) return;
     c.user = document.getElementById('frpcUser').value.trim();
-    c.serverAddr = document.getElementById('frpcServerAddr').value.trim();
-    c.serverPort = parseInt(document.getElementById('frpcServerPort').value) || 7000;
+    const svcTitle = document.getElementById('servicesTitle');
+    if (svcTitle) svcTitle.textContent = c.user ? `STCP 服务 (${c.user})` : 'STCP 服务';
+    renderFrpcTabs();
     saveToStorage();
     updateOutput();
 }
 
 function onFrpcAdvancedInput() {
-    const c = state.frpc;
+    const c = getActiveFrpc();
+    if (!c) return;
     c.tlsEnable = document.getElementById('frpcTlsEnable').checked;
     c.proxyURL = document.getElementById('frpcProxyURL').value.trim();
     c.webServerEnabled = document.getElementById('frpcWebServerEnabled').checked;
@@ -108,7 +218,8 @@ function onFrpcAdvancedInput() {
     c.logTo = document.getElementById('frpcLogTo').value.trim();
     c.logLevel = document.getElementById('frpcLogLevel').value;
     c.logMaxDays = parseInt(document.getElementById('frpcLogMaxDays').value) || 3;
-    toggleAdvancedFields('frpc');
+    toggleGroupDisabled('frpc-webserver', !c.webServerEnabled);
+    toggleGroupDisabled('frpc-log', !c.logEnabled);
     syncFrpcWebService();
     renderServices();
     saveToStorage();
@@ -118,13 +229,15 @@ function onFrpcAdvancedInput() {
 // ========== 预置服务：frpc web 面板 ==========
 
 function syncFrpcWebService() {
-    const existing = state.services.find(s => s.name === PRESET_FRPC_WEB);
-    if (state.frpc.webServerEnabled) {
-        const port = state.frpc.webServerPort || 7400;
+    const c = getActiveFrpc();
+    if (!c) return;
+    const existing = c.services.find(s => s.name === PRESET_FRPC_WEB);
+    if (c.webServerEnabled) {
+        const port = c.webServerPort || 7400;
         if (existing) {
             existing.localPort = port;
         } else {
-            state.services.push({
+            c.services.push({
                 id: ++serviceIdCounter,
                 name: PRESET_FRPC_WEB,
                 localIP: '127.0.0.1',
@@ -139,19 +252,15 @@ function syncFrpcWebService() {
         }
     } else {
         if (existing && existing.preset) {
-            state.services = state.services.filter(s => s.name !== PRESET_FRPC_WEB);
+            c.services = c.services.filter(s => s.name !== PRESET_FRPC_WEB);
         }
     }
 }
 
-function toggleAdvancedFields(prefix) {
-    const enabled = document.getElementById(prefix + 'WebServerEnabled').checked;
-    const fields = document.querySelectorAll(`[data-group="${prefix}-webserver"]`);
-    fields.forEach(el => el.disabled = !enabled);
+// ========== 表单同步 ==========
 
-    const logEnabled = document.getElementById(prefix + 'LogEnabled').checked;
-    const logFields = document.querySelectorAll(`[data-group="${prefix}-log"]`);
-    logFields.forEach(el => el.disabled = !logEnabled);
+function toggleGroupDisabled(group, disabled) {
+    document.querySelectorAll(`[data-group="${group}"]`).forEach(el => el.disabled = disabled);
 }
 
 function syncStateToForm() {
@@ -159,7 +268,6 @@ function syncStateToForm() {
     document.getElementById('frpsBindAddr').value = f.bindAddr;
     document.getElementById('frpsBindPort').value = f.bindPort;
     document.getElementById('frpsAuthToken').value = f.authToken;
-
     document.getElementById('frpsTlsForce').checked = f.tlsForce;
     document.getElementById('frpsWebServerEnabled').checked = f.webServerEnabled;
     document.getElementById('frpsWebServerAddr').value = f.webServerAddr;
@@ -170,33 +278,41 @@ function syncStateToForm() {
     document.getElementById('frpsLogTo').value = f.logTo;
     document.getElementById('frpsLogLevel').value = f.logLevel;
     document.getElementById('frpsLogMaxDays').value = f.logMaxDays;
-    toggleAdvancedFields('frps');
+    toggleGroupDisabled('frps-webserver', !f.webServerEnabled);
+    toggleGroupDisabled('frps-log', !f.logEnabled);
 
-    const c = state.frpc;
-    document.getElementById('frpcUser').value = c.user;
-    document.getElementById('frpcServerAddr').value = c.serverAddr;
-    document.getElementById('frpcServerPort').value = c.serverPort;
+    document.getElementById('serverAddr').value = state.serverAddr;
+    document.getElementById('serverPort').value = state.serverPort;
 
-    document.getElementById('frpcTlsEnable').checked = c.tlsEnable;
-    document.getElementById('frpcProxyURL').value = c.proxyURL;
-    document.getElementById('frpcWebServerEnabled').checked = c.webServerEnabled;
-    document.getElementById('frpcWebServerAddr').value = c.webServerAddr;
-    document.getElementById('frpcWebServerPort').value = c.webServerPort;
-    document.getElementById('frpcWebServerUser').value = c.webServerUser;
-    document.getElementById('frpcWebServerPassword').value = c.webServerPassword;
-    document.getElementById('frpcLogEnabled').checked = c.logEnabled;
-    document.getElementById('frpcLogTo').value = c.logTo;
-    document.getElementById('frpcLogLevel').value = c.logLevel;
-    document.getElementById('frpcLogMaxDays').value = c.logMaxDays;
-    toggleAdvancedFields('frpc');
+    const c = getActiveFrpc();
+    if (c) {
+        document.getElementById('frpcUser').value = c.user;
+        document.getElementById('frpcTlsEnable').checked = c.tlsEnable;
+        document.getElementById('frpcProxyURL').value = c.proxyURL;
+        document.getElementById('frpcWebServerEnabled').checked = c.webServerEnabled;
+        document.getElementById('frpcWebServerAddr').value = c.webServerAddr;
+        document.getElementById('frpcWebServerPort').value = c.webServerPort;
+        document.getElementById('frpcWebServerUser').value = c.webServerUser;
+        document.getElementById('frpcWebServerPassword').value = c.webServerPassword;
+        document.getElementById('frpcLogEnabled').checked = c.logEnabled;
+        document.getElementById('frpcLogTo').value = c.logTo;
+        document.getElementById('frpcLogLevel').value = c.logLevel;
+        document.getElementById('frpcLogMaxDays').value = c.logMaxDays;
+        toggleGroupDisabled('frpc-webserver', !c.webServerEnabled);
+        toggleGroupDisabled('frpc-log', !c.logEnabled);
+
+        const svcTitle = document.getElementById('servicesTitle');
+        if (svcTitle) svcTitle.textContent = c.user ? `STCP 服务 (${c.user})` : 'STCP 服务';
+    }
 }
 
 // ========== 服务管理 ==========
 
 function addService() {
-    const id = ++serviceIdCounter;
-    state.services.push({
-        id,
+    const c = getActiveFrpc();
+    if (!c) return;
+    c.services.push({
+        id: ++serviceIdCounter,
         name: '',
         localIP: '127.0.0.1',
         localPort: '',
@@ -212,16 +328,20 @@ function addService() {
 }
 
 function removeService(id) {
-    state.services = state.services.filter(s => s.id !== id);
+    const c = getActiveFrpc();
+    if (!c) return;
+    c.services = c.services.filter(s => s.id !== id);
     renderServices();
     saveToStorage();
     updateOutput();
 }
 
 function updateServiceBrief(id) {
+    const c = getActiveFrpc();
+    if (!c) return;
     const card = document.querySelector(`.service-card[data-id="${id}"]`);
     if (!card) return;
-    const svc = state.services.find(s => s.id === id);
+    const svc = c.services.find(s => s.id === id);
     if (!svc) return;
     const text = card.querySelector('.brief-text');
     if (text) text.textContent = `${svc.localIP}:${svc.localPort || '?'} → ${svc.visitorPort || '?'}`;
@@ -232,7 +352,9 @@ function updateServiceBrief(id) {
 }
 
 function updateServiceField(id, field, value) {
-    const svc = state.services.find(s => s.id === id);
+    const c = getActiveFrpc();
+    if (!c) return;
+    const svc = c.services.find(s => s.id === id);
     if (!svc) return;
 
     if (['localPort', 'visitorPort'].includes(field)) {
@@ -260,14 +382,14 @@ function updateServiceField(id, field, value) {
 }
 
 function renderServices() {
+    const c = getActiveFrpc();
     const container = document.getElementById('servicesList');
-
-    if (state.services.length === 0) {
+    if (!c || c.services.length === 0) {
         container.innerHTML = '<p class="empty-hint">暂无服务，点击上方按钮添加</p>';
         return;
     }
 
-    container.innerHTML = state.services.map(s => `
+    container.innerHTML = c.services.map(s => `
         <details class="service-card" data-id="${s.id}">
             <summary class="service-summary">
                 <span class="service-title">${escHtml(s.name || '新服务')}</span>
@@ -374,10 +496,8 @@ function generateFrpsToml() {
     lines.push(`transport.tls.force = ${tomlBool(f.tlsForce)}`);
     if (f.webServerEnabled) {
         appendWebServer(lines, 'webServer', {
-            addr: f.webServerAddr,
-            port: f.webServerPort,
-            user: f.webServerUser,
-            password: f.webServerPassword
+            addr: f.webServerAddr, port: f.webServerPort,
+            user: f.webServerUser, password: f.webServerPassword
         });
     }
     if (f.logEnabled) {
@@ -386,35 +506,32 @@ function generateFrpsToml() {
     return lines.join('\n');
 }
 
-function generateFrpcServerToml() {
+function generateFrpcServerToml(inst) {
     const f = state.frps;
-    const c = state.frpc;
     let lines = [];
-    if (c.user) {
-        lines.push(`user = ${tomlValue(c.user)}`);
+    if (inst.user) {
+        lines.push(`user = ${tomlValue(inst.user)}`);
     }
-    lines.push(`serverAddr = ${tomlValue(c.serverAddr || 'x.x.x.x')}`);
-    lines.push(`serverPort = ${c.serverPort}`);
+    lines.push(`serverAddr = ${tomlValue(state.serverAddr || 'x.x.x.x')}`);
+    lines.push(`serverPort = ${state.serverPort}`);
     lines.push(`auth.method = ${tomlValue(f.authMethod)}`);
     if (f.authToken) {
         lines.push(`auth.token = ${tomlValue(f.authToken)}`);
     }
-    lines.push(`transport.tls.enable = ${tomlBool(c.tlsEnable)}`);
-    if (c.proxyURL) {
-        lines.push(`transport.proxyURL = ${tomlValue(c.proxyURL)}`);
+    lines.push(`transport.tls.enable = ${tomlBool(inst.tlsEnable)}`);
+    if (inst.proxyURL) {
+        lines.push(`transport.proxyURL = ${tomlValue(inst.proxyURL)}`);
     }
-    if (c.webServerEnabled) {
+    if (inst.webServerEnabled) {
         appendWebServer(lines, 'webServer', {
-            addr: c.webServerAddr,
-            port: c.webServerPort,
-            user: c.webServerUser,
-            password: c.webServerPassword
+            addr: inst.webServerAddr, port: inst.webServerPort,
+            user: inst.webServerUser, password: inst.webServerPassword
         });
     }
-    if (c.logEnabled) {
-        appendLog(lines, { to: c.logTo, level: c.logLevel, maxDays: c.logMaxDays });
+    if (inst.logEnabled) {
+        appendLog(lines, { to: inst.logTo, level: inst.logLevel, maxDays: inst.logMaxDays });
     }
-    for (const svc of state.services) {
+    for (const svc of inst.services) {
         lines.push('');
         lines.push('[[proxies]]');
         lines.push(`name = ${tomlValue(svc.name || 'unnamed')}`);
@@ -440,50 +557,79 @@ function generateFrpcServerToml() {
 
 function generateFrpcVisitorToml() {
     const f = state.frps;
-    const c = state.frpc;
     let lines = [];
-    lines.push(`serverAddr = ${tomlValue(c.serverAddr || 'x.x.x.x')}`);
-    lines.push(`serverPort = ${c.serverPort}`);
+    lines.push(`serverAddr = ${tomlValue(state.serverAddr || 'x.x.x.x')}`);
+    lines.push(`serverPort = ${state.serverPort}`);
     lines.push(`auth.method = ${tomlValue(f.authMethod)}`);
     if (f.authToken) {
         lines.push(`auth.token = ${tomlValue(f.authToken)}`);
     }
-    lines.push(`transport.tls.enable = ${tomlBool(c.tlsEnable)}`);
-    if (c.proxyURL) {
-        lines.push(`transport.proxyURL = ${tomlValue(c.proxyURL)}`);
-    }
-    if (c.webServerEnabled) {
-        appendWebServer(lines, 'webServer', {
-            addr: c.webServerAddr,
-            port: c.webServerPort,
-            user: c.webServerUser,
-            password: c.webServerPassword
-        });
-    }
-    if (c.logEnabled) {
-        appendLog(lines, { to: c.logTo, level: c.logLevel, maxDays: c.logMaxDays });
-    }
-    for (const svc of state.services) {
-        const name = svc.name || 'unnamed';
-        const serverName = c.user ? `${c.user}.${name}` : name;
-        lines.push('');
-        lines.push('[[visitors]]');
-        lines.push(`name = ${tomlValue(name + '-visitor')}`);
-        lines.push('type = "stcp"');
-        if (svc.secretKey) {
-            lines.push(`secretKey = ${tomlValue(svc.secretKey)}`);
+    for (const inst of state.frpcList) {
+        for (const svc of inst.services) {
+            const name = svc.name || 'unnamed';
+            const serverName = inst.user ? `${inst.user}.${name}` : name;
+            lines.push('');
+            lines.push('[[visitors]]');
+            lines.push(`name = ${tomlValue(name + '-visitor')}`);
+            lines.push('type = "stcp"');
+            if (svc.secretKey) {
+                lines.push(`secretKey = ${tomlValue(svc.secretKey)}`);
+            }
+            lines.push(`serverName = ${tomlValue(serverName)}`);
+            lines.push('bindAddr = "127.0.0.1"');
+            lines.push(`bindPort = ${svc.visitorPort || 0}`);
         }
-        lines.push(`serverName = ${tomlValue(serverName)}`);
-        lines.push('bindAddr = "127.0.0.1"');
-        lines.push(`bindPort = ${svc.visitorPort || 0}`);
     }
     return lines.join('\n');
 }
 
+// ========== 输出渲染 ==========
+
 function updateOutput() {
-    document.getElementById('output-frps').textContent = generateFrpsToml();
-    document.getElementById('output-frpc-server').textContent = generateFrpcServerToml();
-    document.getElementById('output-frpc-visitor').textContent = generateFrpcVisitorToml();
+    const tabsContainer = document.getElementById('outputTabs');
+    const panesContainer = document.getElementById('outputPanes');
+
+    const tabs = [{ key: 'frps', label: 'frps.toml', hint: '服务器' }];
+    state.frpcList.forEach(inst => {
+        const name = inst.user || 'unnamed';
+        tabs.push({ key: `frpc-server-${inst.id}`, label: `frpc-${name}.toml`, hint: name });
+    });
+    tabs.push({ key: 'frpc-visitor', label: 'frpc-visitor.toml', hint: '访问端' });
+
+    tabsContainer.innerHTML = tabs.map((t, i) => `
+        <button class="tab${i === 0 ? ' active' : ''}" data-tab="${t.key}" onclick="switchTab('${t.key}')">
+            ${t.label}
+            <span class="tab-label">${escHtml(t.hint)}</span>
+        </button>
+    `).join('');
+
+    panesContainer.innerHTML = tabs.map((t, i) => {
+        let content = '';
+        let deployHint = '';
+        if (t.key === 'frps') {
+            content = generateFrpsToml();
+            deployHint = '部署到公网服务器';
+        } else if (t.key === 'frpc-visitor') {
+            content = generateFrpcVisitorToml();
+            deployHint = '部署到需要访问服务的机器';
+        } else {
+            const inst = state.frpcList.find(f => `frpc-server-${f.id}` === t.key);
+            content = inst ? generateFrpcServerToml(inst) : '';
+            deployHint = `部署到 ${inst ? escHtml(inst.user || 'unnamed') : ''} 机器`;
+        }
+        return `
+            <div class="tab-pane${i === 0 ? ' active' : ''}" id="pane-${t.key}">
+                <div class="pane-header">
+                    <span class="deploy-hint">${deployHint}</span>
+                    <div class="pane-actions">
+                        <button class="btn-small" onclick="copyConfig('${t.key}')">复制</button>
+                        <button class="btn-small" onclick="downloadConfig('${t.key}')">下载</button>
+                    </div>
+                </div>
+                <pre><code>${escHtml(content)}</code></pre>
+            </div>
+        `;
+    }).join('');
 }
 
 // ========== 标签页切换 ==========
@@ -491,8 +637,10 @@ function updateOutput() {
 function switchTab(tab) {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-    document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
-    document.getElementById(`pane-${tab}`).classList.add('active');
+    const tabEl = document.querySelector(`[data-tab="${tab}"]`);
+    const paneEl = document.getElementById(`pane-${tab}`);
+    if (tabEl) tabEl.classList.add('active');
+    if (paneEl) paneEl.classList.add('active');
 }
 
 // ========== 随机生成 ==========
@@ -522,22 +670,22 @@ function generateRandomService(id, field) {
 
 // ========== 复制 / 下载 ==========
 
-const CONFIG_FILES = {
-    'frps': 'frps.toml',
-    'frpc-server': 'frpc-server.toml',
-    'frpc-visitor': 'frpc-visitor.toml'
-};
-
-function getConfigContent(type) {
-    switch (type) {
-        case 'frps': return generateFrpsToml();
-        case 'frpc-server': return generateFrpcServerToml();
-        case 'frpc-visitor': return generateFrpcVisitorToml();
-    }
+function getConfigContent(key) {
+    if (key === 'frps') return generateFrpsToml();
+    if (key === 'frpc-visitor') return generateFrpcVisitorToml();
+    const inst = state.frpcList.find(f => `frpc-server-${f.id}` === key);
+    return inst ? generateFrpcServerToml(inst) : '';
 }
 
-function copyConfig(type) {
-    const text = getConfigContent(type);
+function getConfigFilename(key) {
+    if (key === 'frps') return 'frps.toml';
+    if (key === 'frpc-visitor') return 'frpc-visitor.toml';
+    const inst = state.frpcList.find(f => `frpc-server-${f.id}` === key);
+    return inst ? `frpc-${inst.user || 'server'}.toml` : 'frpc-server.toml';
+}
+
+function copyConfig(key) {
+    const text = getConfigContent(key);
     navigator.clipboard.writeText(text).then(() => {
         const btn = event.target;
         const orig = btn.textContent;
@@ -550,13 +698,13 @@ function copyConfig(type) {
     });
 }
 
-function downloadConfig(type) {
-    const text = getConfigContent(type);
+function downloadConfig(key) {
+    const text = getConfigContent(key);
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = CONFIG_FILES[type];
+    a.download = getConfigFilename(key);
     a.click();
     URL.revokeObjectURL(url);
 }
@@ -572,27 +720,44 @@ function loadFromStorage() {
         const saved = localStorage.getItem('frp-stcp-config');
         if (saved) {
             const parsed = JSON.parse(saved);
-            // 兼容旧格式（扁平 state）和新格式
-            if (parsed.frps) {
+            if (parsed.frpcList) {
+                // 新格式
                 Object.assign(state.frps, parsed.frps);
-                Object.assign(state.frpc, parsed.frpc);
-                state.services = parsed.services || [];
+                state.serverAddr = parsed.serverAddr || '';
+                state.serverPort = parsed.serverPort || 7000;
+                state.frpcList = parsed.frpcList || [];
+                state.activeFrpcId = parsed.activeFrpcId;
+            } else if (parsed.frps) {
+                // 旧格式：frpc + services
+                Object.assign(state.frps, parsed.frps);
+                const inst = createDefaultFrpcInstance(parsed.frpc?.user || '');
+                Object.assign(inst, parsed.frpc);
+                inst.id = ++frpcIdCounter;
+                inst.services = parsed.services || [];
+                state.serverAddr = parsed.frpc?.serverAddr || '';
+                state.serverPort = parsed.frpc?.serverPort || 7000;
+                state.frpcList = [inst];
+                state.activeFrpcId = inst.id;
             } else {
-                // 旧格式迁移
+                // 最旧格式
                 state.frps.bindPort = parsed.bindPort || 7000;
                 state.frps.authToken = parsed.authToken || '';
-                state.frpc.serverAddr = parsed.serverAddr || '';
-                state.frpc.serverPort = parsed.bindPort || 7000;
-                state.services = parsed.services || [];
+                state.serverAddr = parsed.serverAddr || '';
+                state.serverPort = parsed.bindPort || 7000;
+                const inst = createDefaultFrpcInstance();
+                inst.services = parsed.services || [];
+                state.frpcList = [inst];
+                state.activeFrpcId = inst.id;
             }
-            serviceIdCounter = state.services.length > 0
-                ? Math.max(...state.services.map(s => s.id))
-                : 0;
-            // 为旧服务补充新字段
-            state.services.forEach(s => {
-                s.useEncryption = s.useEncryption ?? true;
-                s.useCompression = s.useCompression ?? true;
-                s.allowUsers = s.allowUsers ?? '*';
+            // 重建计数器
+            frpcIdCounter = Math.max(frpcIdCounter, ...state.frpcList.map(f => f.id));
+            state.frpcList.forEach(inst => {
+                inst.services.forEach(s => {
+                    s.useEncryption = s.useEncryption ?? true;
+                    s.useCompression = s.useCompression ?? true;
+                    s.allowUsers = s.allowUsers ?? '*';
+                    serviceIdCounter = Math.max(serviceIdCounter, s.id);
+                });
             });
         }
     } catch (e) {
@@ -604,11 +769,18 @@ function loadFromStorage() {
 
 function clearAll() {
     if (!confirm('确定清空所有配置？')) return;
-    state.frps = { ...DEFAULTS.frps };
-    state.frpc = { ...DEFAULTS.frpc };
-    state.services = [];
+    state.frps = { ...DEFAULTS_FRPS };
+    state.serverAddr = '';
+    state.serverPort = 7000;
+    state.frpcList = [];
+    state.activeFrpcId = null;
+    frpcIdCounter = 0;
     serviceIdCounter = 0;
+    const inst = createDefaultFrpcInstance('client-1');
+    state.frpcList.push(inst);
+    state.activeFrpcId = inst.id;
     syncStateToForm();
+    renderFrpcTabs();
     renderServices();
     saveToStorage();
     updateOutput();
